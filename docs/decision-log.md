@@ -273,3 +273,67 @@ el coordinador correcto: tiene acceso al repositorio a través del puerto y pued
 consulta antes de invocar el factory method del agregado.
 **Alternativas descartadas:** mover la consulta al agregado via un "domain service" — descartado
 por añadir complejidad innecesaria; el caso de uso ya cumple ese rol de orquestación.
+
+---
+
+### 2026-07-26 — Event Sourcing solo para HistoriaClinica, no para otros agregados
+
+**Contexto:** al implementar Historia Clínica, decidir si aplicar Event Sourcing a todos los
+agregados "por consistencia".
+**Decisión:** Event Sourcing se aplica EXCLUSIVAMENTE a HistoriaClinica.
+**Justificación:** el skill `event-sourcing` lo establece explícitamente. Una historia clínica
+necesita un registro inmutable y auditable de cada cambio (regulatorio y clínico). Los demás
+agregados (Paciente, Medico, Cita, Factura) no tienen ese requisito — aplicarles Event Sourcing
+añadiría complejidad injustificada sin resolver un problema real.
+
+---
+
+### 2026-07-26 — HistoriaClinica no extiende AggregateRoot
+
+**Contexto:** al implementar el agregado HistoriaClinica, decidir si reutilizar AggregateRoot
+del shared kernel (que tiene `liberarEventos()`).
+**Decisión:** HistoriaClinica NO extiende AggregateRoot. Tiene su propio mecanismo:
+`eventosPendientes` y `liberarEventosPendientes()`.
+**Justificación:** el mecanismo de Event Sourcing requiere distinguir entre eventos de
+reconstrucción (`esNuevo = false`) y eventos nuevos (`esNuevo = true`), a través del método
+central `aplicar()`. Esta semántica no existe en AggregateRoot, que solo acumula eventos
+nuevos. Compartir la clase base introduciría confusión sobre qué significa "liberar eventos"
+en un contexto de Event Sourcing. El método se nombra `liberarEventosPendientes()` para
+diferenciarlo explícitamente de `liberarEventos()` del AggregateRoot convencional.
+
+---
+
+### 2026-07-26 — historiaClinicaId = pacienteId (id determinista)
+
+**Contexto:** al buscar la historia clínica de un paciente, decidir si buscar por pacienteId
+(campo adicional) o por historiaClinicaId (PK del stream).
+**Decisión:** el `historiaClinicaId` se genera como UUID aleatorio al crear la historia, pero
+el caso de uso `AbrirHistoriaClinicaUseCase` usa `pacienteId` como clave para buscar el stream
+existente. En el Event Store se busca por `agregado_id = historiaClinicaId`.
+**Justificación:** dentro del alcance de esta prueba, cada paciente tiene una sola historia
+clínica. El id de la historia queda registrado en el primer evento `HistoriaClinicaCreada`
+del stream. Para simplificar, el controlador expone el `historiaClinicaId` en la respuesta de
+apertura y los endpoints siguientes usan ese id directamente.
+
+---
+
+### 2026-07-26 — Event Store simple con tabla JSON (sin EventStoreDB)
+
+**Contexto:** al implementar la persistencia del stream de eventos, decidir qué Event Store usar.
+**Decisión:** tabla PostgreSQL `eventos_historia_clinica` con columna `payload jsonb`.
+**Justificación:** el skill `event-sourcing` establece explícitamente: "una tabla JSON es
+suficiente y honesta dado el tiempo disponible". EventStoreDB u otras soluciones especializadas
+añadirían complejidad de infraestructura (nuevo servidor, nuevo driver) sin aportar valor
+demostrativo adicional para la prueba.
+
+---
+
+### 2026-07-26 — Serializador explícito de eventos (no JSON.stringify genérico)
+
+**Contexto:** al persistir el payload del evento en la columna JSONB, decidir entre serializar
+con `JSON.stringify` genérico o con un serializador explícito por tipo de evento.
+**Decisión:** se usa `HistoriaClinicaEventSerializer` con `switch/case` explícito por tipo.
+**Justificación:** `JSON.stringify` de una clase TypeScript no preserva el nombre de la clase
+ni garantiza que los tipos de fecha se serialicen como ISO strings. La deserialización genérica
+requeriría reflexión o decoradores. Un serializador explícito es simple, testeable y hace obvio
+qué se persiste y cómo se reconstituye — sin magia ni dependencias adicionales.

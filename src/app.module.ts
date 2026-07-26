@@ -10,6 +10,8 @@ import { MedicosModule } from './medicos/medicos.module';
 import { MedicoOrmEntity } from './medicos/infrastructure/persistence/medico-orm.entity';
 import { AgendaModule } from './agenda/agenda.module';
 import { CitaOrmEntity } from './agenda/infrastructure/persistence/cita-orm.entity';
+import { HistoriaClinicaModule } from './historia-clinica/historia-clinica.module';
+import { EventoHistoriaClinicaOrmEntity } from './historia-clinica/infrastructure/persistence/evento-historia-clinica-orm.entity';
 
 @Module({
   imports: [
@@ -26,7 +28,7 @@ import { CitaOrmEntity } from './agenda/infrastructure/persistence/cita-orm.enti
         username: config.get<string>('DB_USER', 'postgres'),
         password: config.get<string>('DB_PASSWORD', 'postgres'),
         database: config.get<string>('DB_NAME', 'hospital'),
-        entities: [PacienteOrmEntity, MedicoOrmEntity, CitaOrmEntity],
+        entities: [PacienteOrmEntity, MedicoOrmEntity, CitaOrmEntity, EventoHistoriaClinicaOrmEntity],
         synchronize: config.get<string>('NODE_ENV') !== 'production',
       }),
       inject: [ConfigService],
@@ -39,6 +41,7 @@ import { CitaOrmEntity } from './agenda/infrastructure/persistence/cita-orm.enti
     PacientesModule,
     MedicosModule,
     AgendaModule,
+    HistoriaClinicaModule,
   ],
   controllers: [AppController],
   providers: [AppService],
