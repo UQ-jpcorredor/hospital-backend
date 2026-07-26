@@ -39,6 +39,7 @@ export class HistoriaClinicaEventSerializer {
           medicoId: evento.medicoId,
           receta: evento.receta,
           ocurrioEn: evento.ocurrioEn.toISOString(),
+          pacienteId: evento.pacienteId,
         },
       };
     }
@@ -70,6 +71,7 @@ export class HistoriaClinicaEventSerializer {
           payload.medicoId as string,
           (payload.receta as string | null) ?? null,
           new Date(payload.ocurrioEn as string),
+          (payload.pacienteId as string) ?? '',
         );
       default:
         throw new Error(`Tipo de evento desconocido al deserializar: "${tipoEvento}"`);

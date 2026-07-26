@@ -96,8 +96,10 @@ export class HistoriaClinica {
         medicoId,
         receta,
         new Date(),
+        this._pacienteId,
       ),
       true,
+
     );
   }
 

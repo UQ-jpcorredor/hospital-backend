@@ -398,3 +398,30 @@ Sin `POST /facturas` ni `DELETE`.
 **Justificación:** la creación de facturas es responsabilidad del sistema (via evento), no del
 usuario. Exponer un POST permitiría crear facturas sin cita, violando la invariante de negocio.
 El pago usa `PATCH /:id/pagar` siguiendo la misma convención de transición de estado que Agenda.
+
+---
+
+### 2026-07-26 — Alcance mínimo en Farmacia (sin inventario)
+
+**Contexto:** al implementar el bounded context Farmacia, decidir el alcance del modelo de dominio.
+**Decisión:** el modelo consta únicamente del agregado `Dispensacion`. No hay entidades para
+Medicamentos, Inventario ni Lotes.
+**Justificación:** el skill `hospital-domain` establece explícitamente: "No se maneja inventario
+de medicamentos en esta prueba, solo el registro de la dispensación". Modeler el inventario
+añadiría una complejidad enorme (lotes, fechas de caducidad, unidades de medida, stock mínimo)
+que está completamente fuera del alcance acordado.
+
+---
+
+### 2026-07-26 — Dispensación generada por evento de Historia Clínica
+
+**Contexto:** decidir cómo se entera Farmacia de que un médico prescribió una receta.
+**Decisión:** Farmacia escucha el evento `EntradaClinicaAgregada` emitido por Historia Clínica.
+Si el evento incluye una `receta` (no nula), el listener `RegistrarDispensacionAlRecibirRecetaListener`
+crea automáticamente una `Dispensacion` en estado PENDIENTE.
+**Justificación:** igual que en Facturación, este diseño mantiene los bounded contexts
+desacoplados. Historia Clínica no llama a una API de Farmacia, simplemente anuncia al bus que
+una nueva entrada clínica fue registrada (incluyendo su contenido). Farmacia decide autónomamente
+si reacciona o no. Este diseño respeta la regla del skill `architecture` sobre comunicación
+entre módulos basada en eventos.
+
