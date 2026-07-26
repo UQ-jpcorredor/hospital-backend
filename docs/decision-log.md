@@ -72,3 +72,84 @@ flujo completo agregado → evento → reacción); CRUD sólido con la misma arq
 Pacientes y Médicos; alcance mínimo consistente en Farmacia (solo como suscriptor de evento).
 **Justificación:** priorizar profundidad real de los patrones en menos módulos aporta más valor
 evaluativo que aplicarlos superficialmente en los seis.
+
+---
+
+### 2026-07-26 — Paciente como Aggregate Root simple (sin entidades hijas)
+
+**Contexto:** al modelar el bounded context Pacientes, decidir si Paciente tiene entidades hijas
+o si es un agregado plano.
+**Decisión:** Paciente es un Aggregate Root sin entidades hijas. Todos sus atributos son
+escalares o Value Objects (`NumeroDocumento`, `Direccion`).
+**Justificación:** el scope del contexto Pacientes es exclusivamente identidad y datos
+demográficos. El historial médico pertenece a Historia Clínica y las citas a Agenda. No hay
+ningún concepto que requiera su propia identidad dentro de Paciente en el alcance acordado.
+**Alternativas descartadas:** modelar `HistorialDeContacto` como entidad hija — descartado
+porque en el alcance actual el teléfono y la dirección son atributos simples, no una colección
+con ciclo de vida propio.
+
+---
+
+### 2026-07-26 — NumeroDocumento y Direccion como Value Objects
+
+**Contexto:** decidir si `numeroDocumento` y `direccion` de Paciente son campos primitivos o
+Value Objects.
+**Decisión:** ambos se modelan como Value Objects inmutables.
+**Justificación:**
+- `NumeroDocumento` encapsula la regla de validación (6-10 dígitos) y garantiza que un número
+  inválido no pueda existir en el sistema — si fuera un `string` crudo, la validación quedaría
+  dispersa o dependería del DTO de entrada.
+- `Direccion` agrupa dos campos coherentes (calle + ciudad) y su igualdad es estructural (dos
+  direcciones con los mismos valores son la misma dirección). Al ser un VO, queda inmutable y
+  autocontenido.
+
+---
+
+### 2026-07-26 — Direccion desnormalizada como columnas planas en la tabla pacientes
+
+**Contexto:** al diseñar `PacienteOrmEntity`, decidir cómo persistir el Value Object `Direccion`
+(que tiene dos campos: calle y ciudad).
+**Decisión:** se persisten como dos columnas nullable (`direccion_calle`, `direccion_ciudad`)
+en la misma tabla `pacientes`, sin crear una tabla separada.
+**Justificación:** el alcance de la prueba no exige consultas por dirección ni relaciones
+cruzadas sobre este dato. Una tabla adicional o `@Embedded` añadiría complejidad sin beneficio
+real. El Mapper reconstituye el VO correctamente.
+**Alternativas descartadas:** tabla `direcciones` con FK — descartada por sobre-ingeniería;
+`@Embedded` de TypeORM — descartado porque introduce dependencia de TypeORM en el modelo
+de persistencia que complica el Mapper sin ventaja.
+
+---
+
+### 2026-07-26 — listar() incluido en PacienteRepositoryPort
+
+**Contexto:** decidir si el puerto de repositorio debe exponer un método `listar()` sin filtros.
+**Decisión:** se incluye `listar()` en la interfaz del puerto.
+**Justificación:** el alcance de la prueba no exige paginación ni filtros complejos, y el
+endpoint `GET /pacientes` es un requisito básico esperado. Si el sistema creciera, `listar()`
+sería el punto de extensión para añadir parámetros de paginación.
+**Alternativas descartadas:** exponer solo `buscarPorId()` y `buscarPorDocumento()` — descartado
+porque dejaría sin implementar el endpoint de listado.
+
+---
+
+### 2026-07-26 — DomainExceptionFilter en el controlador, no como filtro global de app
+
+**Contexto:** al implementar el manejo de errores de dominio, decidir si el filtro se registra
+globalmente en `main.ts` o a nivel del controlador con `@UseFilters`.
+**Decisión:** se aplica con `@UseFilters(DomainExceptionFilter)` en el controlador de Pacientes.
+**Justificación:** cada bounded context tiene sus propios errores de dominio. Centralizar un
+único filtro global obligaría a que conozca los errores de todos los contextos, acoplando la
+infraestructura HTTP entre contextos. Aplicarlo por controlador mantiene el aislamiento. Cuando
+se implementen más bounded contexts, cada controlador tendrá su propio `@UseFilters` o se
+creará un filtro compartido solo cuando la lista de errores lo justifique.
+
+---
+
+### 2026-07-26 — liberarEventos() en AggregateRoot (renombrado de retirarEventos)
+
+**Contexto:** nombrar el método que retorna y limpia los eventos pendientes del agregado.
+**Decisión:** el método se llama `liberarEventos()`.
+**Justificación:** el nombre fue refinado por el usuario para mantener consistencia semántica
+con el resto del lenguaje ubicuo del proyecto. "Liberar" transmite mejor la acción de
+desencolar y entregar eventos para su publicación.
+
