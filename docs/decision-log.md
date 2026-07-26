@@ -337,3 +337,64 @@ con `JSON.stringify` genérico o con un serializador explícito por tipo de even
 ni garantiza que los tipos de fecha se serialicen como ISO strings. La deserialización genérica
 requeriría reflexión o decoradores. Un serializador explícito es simple, testeable y hace obvio
 qué se persiste y cómo se reconstituye — sin magia ni dependencias adicionales.
+
+---
+
+### 2026-07-26 — Factura generada por Domain Event, no por endpoint POST
+
+**Contexto:** al diseñar la API de Facturación, decidir si exponer un `POST /facturas`
+o generar la factura automáticamente en respuesta a un evento.
+**Decisión:** no existe `POST /facturas`. Las facturas se crean exclusivamente a través del
+listener `GenerarFacturaAlAtenderCitaListener` que reacciona a `CitaAtendida`.
+**Justificación:** el skill `domain-events` establece que cuando algo relevante ocurre en un
+agregado, se emite un evento y otros contextos reaccionan. Permitir un `POST /facturas` directo
+introduciría un canal paralelo que podría generar facturas sin cita asociada, violando la
+invariante de negocio "toda factura nace de una cita atendida".
+
+---
+
+### 2026-07-26 — Tarifa fija en el listener (150.000 COP)
+
+**Contexto:** al generar la factura desde `CitaAtendida`, decidir cómo calcular el monto total.
+**Decisión:** se usa una tarifa fija de 150.000 COP como constante del listener.
+**Justificación:** no existe un módulo de tarifas ni una tabla de tarifas en el alcance de
+esta prueba. Hardcodear la tarifa como constante nombrada (`TARIFA_CONSULTA_COP`) hace
+explícita la intención y facilita el reemplazo futuro por una consulta a una tabla de tarifas.
+**Alternativas descartadas:** pasar el monto desde Agenda en el evento — descartado porque
+Agenda no tiene responsabilidad sobre precios; calcular desde una tabla de tarifas — descartado
+por estar fuera del alcance de la prueba.
+
+---
+
+### 2026-07-26 — Importación de CitaAtendida desde agenda/domain en el listener
+
+**Contexto:** el listener de Facturación necesita conocer la forma del evento `CitaAtendida`
+de Agenda para tiparlo correctamente.
+**Decisión:** se importa `CitaAtendida` directamente desde
+`agenda/domain/events/cita-atendida.event.ts` en el listener.
+**Justificación:** el skill `domain-events` establece que "la única conexión permitida entre
+BCs es el nombre del evento y su forma de datos". Importar la clase del evento es la forma más
+directa de compartir ese contrato en TypeScript. La alternativa (definir un tipo equivalente
+en Facturación) sería código duplicado que podría divergir. El evento es el contrato — importar
+la clase que lo define es la práctica estándar en proyectos NestJS + EventEmitter2.
+
+---
+
+### 2026-07-26 — Dinero persistido como dos columnas planas (monto + moneda)
+
+**Contexto:** al diseñar FacturaOrmEntity, decidir cómo persistir el VO Dinero.
+**Decisión:** dos columnas planas: `total_monto` (decimal 12,2) y `total_moneda` (varchar 3).
+**Justificación:** misma estrategia que Direccion en Paciente y RangoHorario en Cita. No hay
+consultas complejas sobre el VO que justifiquen una tabla separada. El Mapper reconstituye el
+VO en la lectura. `decimal(12,2)` evita errores de punto flotante en montos monetarios.
+
+---
+
+### 2026-07-26 — No hay endpoint POST /facturas (controlador de solo lectura + pagar)
+
+**Contexto:** diseñar la API REST de Facturación.
+**Decisión:** `GET /facturas`, `GET /facturas/:id`, `PATCH /facturas/:id/pagar`.
+Sin `POST /facturas` ni `DELETE`.
+**Justificación:** la creación de facturas es responsabilidad del sistema (via evento), no del
+usuario. Exponer un POST permitiría crear facturas sin cita, violando la invariante de negocio.
+El pago usa `PATCH /:id/pagar` siguiendo la misma convención de transición de estado que Agenda.
