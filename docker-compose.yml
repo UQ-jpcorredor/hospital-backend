@@ -1,0 +1,53 @@
+# docker-compose.yml
+#
+# Qué hace esto: levanta dos "cajas" (contenedores) que se comunican entre sí:
+#   1. postgres  -> la base de datos
+#   2. api       -> tu backend NestJS
+#
+# Comandos que vas a usar:
+#   docker compose up -d          -> levanta todo en segundo plano
+#   docker compose logs -f api    -> ver los logs de tu backend en vivo
+#   docker compose down           -> apaga todo
+#   docker compose down -v        -> apaga todo Y borra los datos de la base de datos
+
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hospital-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hospital
+      POSTGRES_PASSWORD: hospital
+      POSTGRES_DB: hospital_db
+    ports:
+      # <puerto-en-tu-máquina>:<puerto-dentro-del-contenedor>
+      # Si ya tienes un Postgres local en el 5432, cambia el de la izquierda (ej. "5433:5432")
+      - '5432:5432'
+    volumes:
+      # Esto hace que los datos sobrevivan aunque apagues el contenedor
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hospital-api
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - '3000:3000'
+    environment:
+      DB_HOST: postgres   # nota: aquí va el nombre del servicio de arriba, no "localhost"
+      DB_PORT: 5432
+      DB_USER: hospital
+      DB_PASSWORD: hospital
+      DB_NAME: hospital_db
+    volumes:
+      # Monta tu código dentro del contenedor para que veas cambios sin reconstruir la imagen
+      - ./src:/app/src
+
+volumes:
+  postgres_data:
