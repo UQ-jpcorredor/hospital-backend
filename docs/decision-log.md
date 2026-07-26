@@ -181,4 +181,95 @@ de esta prueba.
 **Alternativas descartadas:** modelar `Especialidad` como enum — descartado porque el dominio
 no definió una lista cerrada de especialidades válidas.
 
+---
 
+### 2026-07-26 — Transiciones de estado como métodos explícitos en Cita, no setEstado()
+
+**Contexto:** al implementar el Aggregate Root Cita, decidir cómo modelar las transiciones
+de estado del ciclo de vida (SOLICITADA → CONFIRMADA → ATENDIDA / CANCELADA).
+**Decisión:** cada transición es un método propio (`confirmar()`, `cancelar()`,
+`marcarComoAtendida()`) que valida la invariante de estado antes de cambiar y acumula su
+evento correspondiente. No existe un método `setEstado()` genérico.
+**Justificación:** un `setEstado(nuevoEstado)` genérico traslada la responsabilidad de validar
+las transiciones válidas al llamador (caso de uso o controlador), violando el principio de
+que las invariantes de negocio viven en el Aggregate Root. Cada método es el único lugar donde
+se permite esa transición y hace imposible llegar a un estado inválido desde el exterior.
+
+---
+
+### 2026-07-26 — Eventos publicados por el caso de uso usando constructor.name
+
+**Contexto:** decidir la convención para nombrar el evento al publicarlo al EventBus.
+**Decisión:** se usa `evento.constructor.name` como nombre del evento (ej. `"CitaConfirmada"`),
+en lugar de una propiedad estática `NOMBRE = 'cita.confirmada'` como en PacienteRegistrado.
+**Justificación:** el skill `domain-events` muestra explícitamente este patrón:
+`this.eventBus.emit(evento.constructor.name, evento)`. Simplifica la definición de cada clase
+de evento (sin propiedad estática adicional) y es suficiente para el bus in-process. Los
+listeners usan `@OnEvent('CitaConfirmada')`, que es igualmente legible.
+
+---
+
+### 2026-07-26 — RangoHorario persistido como dos columnas timestamptz
+
+**Contexto:** al diseñar CitaOrmEntity, decidir cómo persistir el Value Object RangoHorario.
+**Decisión:** se persisten como `rango_inicio` y `rango_fin` (tipo `timestamptz`) en la misma
+tabla `citas`. El Mapper reconstituye el VO en reconstrucción.
+**Justificación:** igual que Direccion en Paciente — no hay consultas complejas sobre el rango
+que justifiquen una tabla separada. `timestamptz` incluye zona horaria, lo que evita bugs de
+conversión para una app hospitalaria que puede atender pacientes en distintas zonas horarias.
+
+---
+
+### 2026-07-26 — Transiciones de estado expuestas como PATCH /:id/accion
+
+**Contexto:** al diseñar los endpoints del controlador de Citas, decidir cómo exponer las
+transiciones de estado (confirmar, cancelar, atender).
+**Decisión:** `PATCH /citas/:id/confirmar`, `PATCH /citas/:id/cancelar`,
+`PATCH /citas/:id/atender`. Sin body — la acción es la URL.
+**Justificación:** el skill `api-guidelines` establece esta convención: "PATCH /citas/:id/confirmar
+para una transición de estado explícita del agregado". Un `PATCH /citas/:id` genérico con
+`{ "estado": "CONFIRMADA" }` en el body trasladaría la lógica de transición al DTO/controlador
+y volvería a ser equivalente a un `setEstado()` genérico.
+
+---
+
+### 2026-07-26 — Validación de solapamiento por rango, no por coincidencia exacta
+
+**Contexto:** al implementar la regla de negocio "el médico/paciente no puede tener dos citas
+que se crucen en el tiempo", decidir qué condición usar: ¿solapamiento de intervalos o
+coincidencia exacta de horario?
+**Decisión:** se usa **solapamiento de rangos**: dos citas se consideran en conflicto si
+`A.inicio < B.fin AND B.inicio < A.fin`. Una cita de 9:00-10:00 bloquea cualquier intento de
+agendar entre 8:30-9:30, 9:15-9:45 o 9:45-10:30.
+**Justificación:** coincidencia exacta solo detectaría citas con el mismo inicio Y fin exactos,
+lo que permitiría agendar `9:30-10:30` cuando existe `9:00-10:00` — un médico atendiendo dos
+pacientes en paralelo. Eso viola el negocio. El solapamiento de intervalos es la condición
+matemáticamente correcta para "dos rangos se cruzan en el tiempo".
+**Alternativas descartadas:** coincidencia exacta de horario — descartada por ser insuficiente
+y permitir situaciones imposibles en la vida real.
+
+---
+
+### 2026-07-26 — Solo citas activas participan en la verificación de solapamiento
+
+**Contexto:** al implementar la consulta de solapamiento, decidir qué estados de cita se
+consideran "bloqueantes".
+**Decisión:** solo SOLICITADA y CONFIRMADA bloquean un horario. CANCELADA y ATENDIDA no.
+**Justificación:** una cita CANCELADA ya no tiene efecto en el calendario del médico/paciente.
+Una cita ATENDIDA corresponde a un horario pasado y no bloquea futuros agendamientos.
+Incluirlas generaría falsos positivos que impedirían re-usar horarios de citas ya resueltas.
+
+---
+
+### 2026-07-26 — Validación de solapamiento en el caso de uso, no en el agregado
+
+**Contexto:** decidir dónde implementar las verificaciones de disponibilidad de médico y paciente.
+**Decisión:** las validaciones viven en `SolicitarCitaUseCase`, no dentro del agregado `Cita`.
+**Justificación:** el agregado Cita solo conoce sus propios datos (su id, pacienteId, medicoId,
+rangoHorario). No tiene acceso al repositorio ni puede consultar otras citas existentes. Poner
+esta lógica dentro del agregado requeriría pasarle el repositorio como parámetro, rompiendo
+el principio de que el dominio no depende de infraestructura (Hexagonal). El caso de uso es
+el coordinador correcto: tiene acceso al repositorio a través del puerto y puede hacer la
+consulta antes de invocar el factory method del agregado.
+**Alternativas descartadas:** mover la consulta al agregado via un "domain service" — descartado
+por añadir complejidad innecesaria; el caso de uso ya cumple ese rol de orquestación.
