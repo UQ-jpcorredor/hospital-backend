@@ -6,6 +6,8 @@ import { AppService } from './app.service';
 import { EventBusModule } from './shared/infrastructure/event-bus.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PacienteOrmEntity } from './pacientes/infrastructure/persistence/paciente-orm.entity';
+import { MedicosModule } from './medicos/medicos.module';
+import { MedicoOrmEntity } from './medicos/infrastructure/persistence/medico-orm.entity';
 
 @Module({
   imports: [
@@ -22,7 +24,7 @@ import { PacienteOrmEntity } from './pacientes/infrastructure/persistence/pacien
         username: config.get<string>('DB_USER', 'postgres'),
         password: config.get<string>('DB_PASSWORD', 'postgres'),
         database: config.get<string>('DB_NAME', 'hospital'),
-        entities: [PacienteOrmEntity],
+        entities: [PacienteOrmEntity, MedicoOrmEntity],
         synchronize: config.get<string>('NODE_ENV') !== 'production',
       }),
       inject: [ConfigService],
@@ -33,6 +35,7 @@ import { PacienteOrmEntity } from './pacientes/infrastructure/persistence/pacien
 
     // Bounded contexts
     PacientesModule,
+    MedicosModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -153,3 +153,32 @@ creará un filtro compartido solo cuando la lista de errores lo justifique.
 con el resto del lenguaje ubicuo del proyecto. "Liberar" transmite mejor la acción de
 desencolar y entregar eventos para su publicación.
 
+---
+
+### 2026-07-26 — NumeroDocumento duplicado en Médicos, no compartido desde shared/
+
+**Contexto:** al implementar el bounded context Médicos, decidir si reutilizar el VO
+`NumeroDocumento` de `pacientes/domain/value-objects/` o crear uno propio.
+**Decisión:** cada bounded context tiene su propia copia del VO `NumeroDocumento`.
+**Justificación:** el skill `project-structure` establece que `shared/` solo debe contener
+"lo mínimo verdaderamente transversal" (errores base y el bus de eventos). Un VO de negocio
+no es infraestructura compartida — podría evolucionar de forma distinta en cada contexto
+(ej. en Médicos podría requerir formato de matrícula profesional en el futuro). Duplicarlo
+mantiene el aislamiento de bounded contexts y evita acoplamiento a través de shared/.
+
+---
+
+### 2026-07-26 — especialidad y numeroRegistroMedico como strings, no como VOs
+
+**Contexto:** decidir si `especialidad` y `numeroRegistroMedico` de Médico deben modelarse
+como Value Objects.
+**Decisión:** se modelan como `string` simples.
+**Justificación:** el skill `hospital-domain` solo marca `numeroDocumento` explícitamente
+como VO. `especialidad` es texto libre sin formato validable en el dominio actual.
+`numeroRegistroMedico` tiene una validación mínima (no vacío, longitud) que se aplica en
+el factory method del agregado — no justifica la complejidad de un VO separado en el alcance
+de esta prueba.
+**Alternativas descartadas:** modelar `Especialidad` como enum — descartado porque el dominio
+no definió una lista cerrada de especialidades válidas.
+
+
