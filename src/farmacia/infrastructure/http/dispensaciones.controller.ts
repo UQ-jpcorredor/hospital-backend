@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ListarDispensacionesUseCase } from '../../application/listar-dispensaciones.use-case';
 import { DispensacionResponseDto, DispensacionResponseMapper } from './dto/dispensacion-response.dto';
 
@@ -8,6 +9,7 @@ import { DispensacionResponseDto, DispensacionResponseMapper } from './dto/dispe
  *
  * GET /dispensaciones → Listar todas las dispensaciones pendientes y dispensadas.
  */
+@ApiTags('Farmacia')
 @Controller('dispensaciones')
 export class DispensacionesController {
   constructor(
@@ -15,8 +17,9 @@ export class DispensacionesController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Listar dispensaciones (generadas automáticamente al registrar una receta en Historia Clínica)' })
+  @ApiResponse({ status: 200, description: 'Lista de dispensaciones.', type: [DispensacionResponseDto] })
   async listar(): Promise<DispensacionResponseDto[]> {
     return DispensacionResponseMapper.desdeLista(await this.listarDispensaciones.ejecutar());
   }
 }
-

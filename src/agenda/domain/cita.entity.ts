@@ -110,7 +110,7 @@ export class Cita extends AggregateRoot {
   /**
    * Confirma la cita.
    * Solo válido si el estado actual es SOLICITADA.
-   * Emite CitaConfirmada — consumido por Facturación.
+   * Emite CitaConfirmada — no tiene consumidor en el alcance actual.
    */
   confirmar(): void {
     if (this._estado !== EstadoDeCita.SOLICITADA) {

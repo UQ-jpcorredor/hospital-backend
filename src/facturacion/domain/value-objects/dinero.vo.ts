@@ -1,3 +1,5 @@
+import { MontoInvalidoError } from '../errors/monto-invalido.error';
+
 /**
  * Value Object: Dinero
  *
@@ -14,12 +16,12 @@ export class Dinero {
 
   constructor(monto: number, moneda = 'COP') {
     if (monto <= 0 || !isFinite(monto)) {
-      throw new Error(
+      throw new MontoInvalidoError(
         `El monto de Dinero debe ser un número positivo. Recibido: ${monto}`,
       );
     }
     if (!moneda || moneda.trim().length === 0) {
-      throw new Error('La moneda no puede estar vacía.');
+      throw new MontoInvalidoError('La moneda no puede estar vacía.');
     }
     this.monto = monto;
     this.moneda = moneda.trim().toUpperCase();

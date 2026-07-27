@@ -1,4 +1,13 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Paciente, TipoAfiliacion } from '../../../domain/paciente.entity';
+
+class DireccionResponseDto {
+  @ApiProperty({ example: 'Calle 45 # 22-10' })
+  calle: string;
+
+  @ApiProperty({ example: 'Bogotá' })
+  ciudad: string;
+}
 
 /**
  * Response DTO: PacienteResponseDto
@@ -9,12 +18,25 @@ import { Paciente, TipoAfiliacion } from '../../../domain/paciente.entity';
  * automáticamente la API.
  */
 export class PacienteResponseDto {
+  @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', description: 'UUID del paciente' })
   id: string;
+
+  @ApiProperty({ example: 'María López', description: 'Nombre completo' })
   nombre: string;
+
+  @ApiProperty({ example: '1234567890', description: 'Número de documento' })
   numeroDocumento: string;
+
+  @ApiProperty({ example: '1990-05-20', description: 'Fecha de nacimiento (YYYY-MM-DD)' })
   fechaNacimiento: string;
+
+  @ApiProperty({ enum: TipoAfiliacion, example: TipoAfiliacion.CONTRIBUTIVO })
   tipoAfiliacion: TipoAfiliacion;
+
+  @ApiPropertyOptional({ example: '3001234567', nullable: true })
   telefono: string | null;
+
+  @ApiPropertyOptional({ type: DireccionResponseDto, nullable: true })
   direccion: { calle: string; ciudad: string } | null;
 }
 

@@ -1,3 +1,5 @@
+import { RangoHorarioInvalidoError } from '../errors/rango-horario-invalido.error';
+
 /**
  * Value Object: RangoHorario
  *
@@ -14,13 +16,17 @@ export class RangoHorario {
 
   constructor(inicio: Date, fin: Date) {
     if (!(inicio instanceof Date) || isNaN(inicio.getTime())) {
-      throw new Error('La fecha de inicio del rango horario no es válida.');
+      throw new RangoHorarioInvalidoError(
+        'La fecha de inicio del rango horario no es válida.',
+      );
     }
     if (!(fin instanceof Date) || isNaN(fin.getTime())) {
-      throw new Error('La fecha de fin del rango horario no es válida.');
+      throw new RangoHorarioInvalidoError(
+        'La fecha de fin del rango horario no es válida.',
+      );
     }
     if (inicio >= fin) {
-      throw new Error(
+      throw new RangoHorarioInvalidoError(
         'El inicio del rango horario debe ser anterior al fin.',
       );
     }

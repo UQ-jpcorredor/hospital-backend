@@ -1,3 +1,5 @@
+import { NumeroDocumentoInvalidoError } from '../errors/numero-documento-invalido.error';
+
 /**
  * Value Object: NumeroDocumento (Bounded Context Médicos)
  *
@@ -14,9 +16,7 @@ export class NumeroDocumento {
 
   constructor(valor: string) {
     if (!NumeroDocumento.PATRON.test(valor)) {
-      throw new Error(
-        `Número de documento inválido: "${valor}". Debe contener entre 6 y 10 dígitos numéricos.`,
-      );
+      throw new NumeroDocumentoInvalidoError(valor);
     }
     this.valor = valor;
   }

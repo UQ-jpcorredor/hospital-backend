@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
 import { EventBusModule } from './shared/infrastructure/event-bus.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PacienteOrmEntity } from './pacientes/infrastructure/persistence/paciente-orm.entity';
@@ -49,8 +47,6 @@ import { DispensacionOrmEntity } from './farmacia/infrastructure/persistence/dis
     FacturacionModule,
     FarmaciaModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}
 

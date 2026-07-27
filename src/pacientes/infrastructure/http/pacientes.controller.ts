@@ -5,9 +5,16 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   UseFilters,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+} from '@nestjs/swagger';
 import { RegistrarPacienteUseCase } from '../../application/registrar-paciente.use-case';
 import { BuscarPacienteUseCase } from '../../application/buscar-paciente.use-case';
 import { ListarPacientesUseCase } from '../../application/listar-pacientes.use-case';
@@ -31,6 +38,7 @@ import { DomainExceptionFilter } from './filters/domain-exception.filter';
  * - GET    /pacientes         → Listar todos los pacientes (200 OK)
  * - GET    /pacientes/:id     → Obtener paciente por id (200 OK / 404)
  */
+@ApiTags('Pacientes')
 @Controller('pacientes')
 @UseFilters(DomainExceptionFilter)
 export class PacientesController {
@@ -42,6 +50,10 @@ export class PacientesController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Registrar un nuevo paciente' })
+  @ApiResponse({ status: 201, description: 'Paciente registrado correctamente.', type: PacienteResponseDto })
+  @ApiResponse({ status: 400, description: 'Datos de entrada inválidos.' })
+  @ApiResponse({ status: 409, description: 'Ya existe un paciente con ese número de documento.' })
   async crear(
     @Body() dto: CrearPacienteRequestDto,
   ): Promise<PacienteResponseDto> {
@@ -57,13 +69,19 @@ export class PacientesController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Listar todos los pacientes' })
+  @ApiResponse({ status: 200, description: 'Lista de pacientes.', type: [PacienteResponseDto] })
   async listar(): Promise<PacienteResponseDto[]> {
     const pacientes = await this.listarPacientes.ejecutar();
     return PacienteResponseMapper.desdeLista(pacientes);
   }
 
   @Get(':id')
-  async obtener(@Param('id') id: string): Promise<PacienteResponseDto> {
+  @ApiOperation({ summary: 'Obtener un paciente por ID' })
+  @ApiParam({ name: 'id', description: 'UUID del paciente', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
+  @ApiResponse({ status: 200, description: 'Paciente encontrado.', type: PacienteResponseDto })
+  @ApiResponse({ status: 404, description: 'Paciente no encontrado.' })
+  async obtener(@Param('id', ParseUUIDPipe) id: string): Promise<PacienteResponseDto> {
     const paciente = await this.buscarPaciente.ejecutar(id);
     return PacienteResponseMapper.desde(paciente);
   }

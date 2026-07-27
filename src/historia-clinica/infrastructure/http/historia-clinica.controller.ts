@@ -5,9 +5,16 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   UseFilters,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+} from '@nestjs/swagger';
 import { AbrirHistoriaClinicaUseCase } from '../../application/abrir-historia-clinica.use-case';
 import { AgregarEntradaClinicaUseCase } from '../../application/agregar-entrada-clinica.use-case';
 import { ConsultarHistoriaClinicaUseCase } from '../../application/consultar-historia-clinica.use-case';
@@ -29,6 +36,7 @@ import { DomainExceptionFilter } from './filters/domain-exception.filter';
  * - GET  /historias-clinicas/:id         → Consultar historia clínica (200 / 404)
  * - POST /historias-clinicas/:id/entradas → Agregar entrada clínica (201)
  */
+@ApiTags('Historia Clínica')
 @Controller('historias-clinicas')
 @UseFilters(DomainExceptionFilter)
 export class HistoriaClinicaController {
@@ -40,6 +48,10 @@ export class HistoriaClinicaController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Abrir una nueva historia clínica para un paciente' })
+  @ApiResponse({ status: 201, description: 'Historia clínica abierta.', type: HistoriaClinicaResponseDto })
+  @ApiResponse({ status: 400, description: 'pacienteId inválido.' })
+  @ApiResponse({ status: 409, description: 'El paciente ya tiene una historia clínica.' })
   async abrir(
     @Body() dto: AbrirHistoriaClinicaRequestDto,
   ): Promise<HistoriaClinicaResponseDto> {
@@ -48,8 +60,12 @@ export class HistoriaClinicaController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Consultar una historia clínica por ID (reconstruida desde event store)' })
+  @ApiParam({ name: 'id', description: 'UUID de la historia clínica', example: 'e5f6a7b8-c9d0-1234-efab-345678901234' })
+  @ApiResponse({ status: 200, description: 'Historia clínica encontrada.', type: HistoriaClinicaResponseDto })
+  @ApiResponse({ status: 404, description: 'Historia clínica no encontrada.' })
   async consultar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<HistoriaClinicaResponseDto> {
     const historia = await this.consultarHistoriaClinica.ejecutar(id);
     return HistoriaClinicaResponseMapper.desde(historia);
@@ -57,8 +73,13 @@ export class HistoriaClinicaController {
 
   @Post(':id/entradas')
   @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Agregar una entrada clínica (diagnóstico/notas/receta) a la historia' })
+  @ApiParam({ name: 'id', description: 'UUID de la historia clínica' })
+  @ApiResponse({ status: 201, description: 'Entrada agregada. Si incluye receta, se genera dispensación en Farmacia.', type: HistoriaClinicaResponseDto })
+  @ApiResponse({ status: 400, description: 'Datos inválidos.' })
+  @ApiResponse({ status: 404, description: 'Historia clínica no encontrada.' })
   async agregar(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AgregarEntradaRequestDto,
   ): Promise<HistoriaClinicaResponseDto> {
     const historia = await this.agregarEntrada.ejecutar({
